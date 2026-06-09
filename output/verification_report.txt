@@ -1,0 +1,45 @@
+Parquet Verification Report
+Generated: 2026-06-09T22:22:30.621325Z
+==================================================
+
+ROW COUNT: 24
+
+SCHEMA:
+root
+ |-- name: string (nullable = true)
+ |-- gender: string (nullable = true)
+ |-- address: string (nullable = true)
+ |-- city: string (nullable = true)
+ |-- nation: string (nullable = true)
+ |-- zip: string (nullable = true)
+ |-- latitude: float (nullable = true)
+ |-- longitude: float (nullable = true)
+ |-- email: string (nullable = true)
+
+
+SAMPLE ROWS:
++------------------------+------+-----------------------------+-------------------+--------------+---------------------------------------+--------+---------+------------------------------+
+|name                    |gender|address                      |city               |nation        |zip                                    |latitude|longitude|email                         |
++------------------------+------+-----------------------------+-------------------+--------------+---------------------------------------+--------+---------+------------------------------+
+|Mr. Christoffer Hansen  |male  |2623, Dalbyvej               |Rønnede            |Denmark       |137586283883579294277756120192324476209|-44.092 |-111.9206|christoffer.hansen@example.com|
+|Mr. Seamus Reynolds     |male  |6802, Alexander Road         |Kinsale            |Ireland       |84129351364356999038998138979523731581 |-2.3904 |-57.8187 |seamus.reynolds@example.com   |
+|Mrs. Hayley Hughes      |female|2941, Colombo Street         |Porirua            |New Zealand   |54977791223061741424180184380536332391 |47.5023 |179.2931 |hayley.hughes@example.com     |
+|Ms. Nicky Caldwell      |female|9058, King Street            |Nottingham         |United Kingdom|189543901032542353530259007198946959656|-10.3138|95.5279  |nicky.caldwell@example.com    |
+|Mrs. Savannah Thomas    |female|8537, Riverside Drive        |Tauranga           |New Zealand   |4097457163651620555642808664113059729  |47.8852 |98.1397  |savannah.thomas@example.com   |
+|Mr. Valtteri Koistinen  |male  |5804, Otavalankatu           |Pukkila            |Finland       |315363046284501888915058604477365112440|-26.3887|-53.8543 |valtteri.koistinen@example.com|
+|Ms. Rani Van Tiggelen   |female|8014, Draf                   |Kleverskerke       |Netherlands   |91417098537112579158955592110703984414 |34.8854 |23.4178  |rani.vantiggelen@example.com  |
+|Mrs. Ennya Melo         |female|8813, Avenida da Democracia  |Santana de Parnaíba|Brazil        |145450976463189400627901311940687785260|-77.8883|37.0848  |ennya.melo@example.com        |
+|Ms. Jessica Hunt        |female|4303, Broadway               |Sheffield          |United Kingdom|168090797310021839610272433434341902251|-12.5721|124.9518 |jessica.hunt@example.com      |
+|Mr. محمدپارسا كامياران  |male  |7382, هلال احمر              |مشهد               |Iran          |157861111465077696400616118764300674608|15.0046 |-50.0906 |mhmdprs.kmyrn@example.com     |
+|Mrs. Anneliese Doll     |female|9293, Rosenweg               |Warstein           |Germany       |48423153042675340891609227089782557742 |-52.8661|70.5325  |anneliese.doll@example.com    |
+|Ms. Kübra Pektemek      |female|7781, Doktorlar Cd           |Çankırı            |Turkey        |195150012446307160375048953312536827325|70.3955 |57.1845  |kubra.pektemek@example.com    |
+|Miss. Olivia Christensen|female|651, Thorsgade               |Ugerløse           |Denmark       |145629195533509520148322747552796965601|-45.3773|85.2968  |olivia.christensen@example.com|
+|Mr. Connor Little       |male  |7994, Crockett St            |Brisbane           |Australia     |138946454839899809091062538085340772158|-87.3207|-23.7688 |connor.little@example.com     |
+|Mr. Malik Pelletier     |male  |2795, Park Rd                |Waterloo           |Canada        |118268972068526793457059792096344140285|-67.102 |-132.4673|malik.pelletier@example.com   |
+|Mrs. الینا كامياران     |female|9848, میدان دکتر فاطمی / جهاد|رشت                |Iran          |136458834628726346652331010796866156972|15.2056 |134.8288 |lyn.kmyrn@example.com         |
+|Mr. Anton Poulsen       |male  |2690, Jernbanevej            |Viby Sj.           |Denmark       |83201176525963532602180018480648365411 |-44.2838|-85.7133 |anton.poulsen@example.com     |
+|Mr. Adrian Harper       |male  |6552, Rookery Road           |Killarney          |Ireland       |324490307935501740501354359269286384386|0.0941  |-46.0449 |adrian.harper@example.com     |
+|Mr. علی رضا کامروا      |male  |3658, میدان دکتر فاطمی / جهاد|نجف‌آباد           |Iran          |255635915547589518865190477387453174513|16.9889 |-22.352  |aalyrd.khmrw@example.com      |
+|Mrs. Elena Mast         |female|6312, Mozartstraße           |Oberriexingen      |Germany       |319821251963199390803836352873965052527|-55.5939|4.1509   |elena.mast@example.com        |
++------------------------+------+-----------------------------+-------------------+--------------+---------------------------------------+--------+---------+------------------------------+
+only showing top 20 rows

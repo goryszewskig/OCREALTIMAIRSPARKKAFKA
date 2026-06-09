@@ -15,8 +15,8 @@ services:
 
   # Apache Airflow Webserver
   airflow_webserver:
-    command: bash -c "airflow db init && airflow webserver && airflow users  create --role Admin --username admin --email admin --firstname admin --lastname admin --password admin"
-    image: apache/airflow:latest
+    command: bash -c "pip install -r /opt/airflow/requirements.txt && airflow db init && airflow users create --role Admin --username admin --email admin@example.org --firstname admin --lastname admin --password admin && airflow webserver"
+    image: apache/airflow:2.7.3
     restart: always
     depends_on:
       - airflow_db
@@ -41,7 +41,7 @@ services:
 
   # Zookeeper for Kafka
   kafka_zookeeper:
-    image: confluentinc/cp-zookeeper:latest
+    image: confluentinc/cp-zookeeper:7.4.0
     ports:
       - "2181:2181"
     environment:
@@ -75,7 +75,7 @@ services:
       - KAFKA_ADVERTISED_LISTENERS=INTERNAL://kafka_broker_3:19094,EXTERNAL://${DOCKER_HOST_IP:-127.0.0.1}:9094,DOCKER://host.docker.internal:29094
 
   kafka_base:
-    image: confluentinc/cp-kafka:latest
+    image: confluentinc/cp-kafka:7.4.0
     environment:
       - KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=${KAFKA_LISTENER_SECURITY_PROTOCOL_MAP}
       - KAFKA_INTER_BROKER_LISTENER_NAME=${KAFKA_INTER_BROKER_LISTENER_NAME}
@@ -89,7 +89,7 @@ services:
 
   # Kafka Connect
   kafka_connect:
-    image: confluentinc/cp-kafka-connect:latest
+    image: confluentinc/cp-kafka-connect:7.4.0
     ports:
       - "8083:8083"
     environment:
@@ -113,7 +113,7 @@ services:
 
   # Kafka Schema Registry
   kafka_schema_registry:
-    image: confluentinc/cp-schema-registry:latest
+    image: confluentinc/cp-schema-registry:7.4.0
     ports:
       - "8081:8081"
     environment:
@@ -150,7 +150,7 @@ services:
 
   # Apache Spark Master Node
   spark_master:
-    image: bitnami/spark:3
+    image: bitnamilegacy/spark:3.5.1
     container_name: spark_master
     ports:
       - 8085:8080
@@ -159,6 +159,10 @@ services:
       - SPARK_MODE=${SPARK_MODE}
       - SPARK_RPC_AUTHENTICATION_ENABLED=${SPARK_RPC_AUTHENTICATION_ENABLED}
       - SPARK_RPC_ENCRYPTION_ENABLED=${SPARK_RPC_ENCRYPTION_ENABLED}
+      # AWS credentials passed in from .env (never hardcoded, never committed)
+      - AWS_ACCESS_KEY=${AWS_ACCESS_KEY}
+      - AWS_SECRET_KEY=${AWS_SECRET_KEY}
+      - AWS_BUCKET=${AWS_BUCKET}
     volumes:
       - ./:/home
       - spark_data:/opt/bitnami/spark/data

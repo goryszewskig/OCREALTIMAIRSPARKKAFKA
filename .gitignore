@@ -1,0 +1,22 @@
+# Secrets
+.env
+
+# Python 
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Spark / streaming runtime artifacts
+checkpoint/
+spark-warehouse/
+metastore_db/
+derby.log
+*.log
+
+# Editor / OS junk 
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

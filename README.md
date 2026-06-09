@@ -1,273 +1,124 @@
-# Data-Engineering-Streaming-Project
-## **Introduction: Building a Dynamic Data Engineering Project**
+# Real-Time Data Streaming Pipeline - Kafka · Spark · Airflow · Docker · AWS S3
 
-In our rapidly evolving digital age, data engineering has emerged as the backbone of the modern data-driven world. We're surrounded by an ever-increasing volume of data, and the ability to process and analyze this data in real-time is becoming a necessity rather than a luxury. In this guide, we'll delve deep into constructing a robust data pipeline, leveraging a combination of Kafka for data streaming, Spark for processing, Airflow for orchestration, Docker for containerization, S3 for storage, and Python as our primary scripting language.
+An end-to-end real-time data engineering pipeline that ingests data from a live API, streams it through Apache Kafka, processes it with Apache Spark Structured Streaming, and lands it in AWS S3 as queryable Parquet - all orchestrated by Apache Airflow and fully containerized with Docker.
 
-To illustrate this process, we'll employ the Random Name API, a versatile tool that generates fresh random data every time it's triggered. It offers a practical representation of the real-time data many businesses deal with daily. The first step in our journey involves a Python script, designed meticulously to fetch data from this API. To emulate the streaming nature of data, we'll execute this script at regular intervals. But that's not all — this very script will also serve as our bridge to Kafka, writing the fetched data directly to a Kafka topic.
+## Architecture
 
-As we progress, Airflow's Directed Acyclic Graphs (DAGs) play a pivotal role. Orchestrating our processes, the Airflow DAG script ensures our Python script runs like clockwork, consistently streaming data and feeding it into our pipeline. Once our data makes its way to the Kafka producer, Spark Structured Streaming takes the baton. It consumes this data, processes it, and then seamlessly writes the modified data to S3, ensuring it's ready for any subsequent analytical processes.
+![Architecture](docs/architecture.png)
 
-An essential aspect of our project is its modular architecture. Each service, be it Kafka, Spark, or Airflow, runs in its isolated environment, thanks to Docker containers. This not only ensures smooth interoperability but also simplifies scalability and debugging.
+**Flow:** Apache Airflow triggers a Python script on a schedule. The script pulls random user records from the Random User API and publishes them as JSON to a three-broker Apache Kafka cluster. Apache Spark Structured Streaming consumes the Kafka topic, applies a schema, transforms the data, and writes the result to AWS S3 as Parquet files. Every service runs in its own Docker container.
 
-## **Getting Started: Prerequisites and Setup**
+## Tech Stack
 
-For this project, we are leveraging a GitHub repository that hosts our entire setup, making it easy for anyone to get started.
+| Component | Role |
+|---|---|
+| Apache Kafka (3 brokers + Zookeeper) | Distributed message broker / streaming buffer |
+| Apache Spark (Structured Streaming) | Stream processing and transformation |
+| Apache Airflow | Workflow orchestration / scheduling |
+| Docker Compose | Containerization of all services |
+| AWS S3 | Durable storage for processed Parquet output |
+| Python | Producer logic and pipeline scripting |
+| Kafka UI, Schema Registry, Kafka Connect | Supporting Kafka ecosystem tooling |
 
-**a. Docker:**
-Docker will be our primary tool to orchestrate and run various services.
-
-- **Installation:** Visit Docker's official website to download and install Docker Desktop for your OS.
-- **Verification:** Open a terminal or command prompt and execute `docker --version` to ensure a successful installation.
-
-**b. S3:**
-AWS S3 is our go-to for data storage.
-
-- **Setup:** Log in to the AWS Management Console, navigate to the S3 service, and establish a new bucket, ensuring it's configured according to your data storage preferences.
-
-**c. Setting Up the Project:**
-
-- **Clone the Repository:** First, you'll need to clone the project from its GitHub repository using the following command:
+## Project Structure
 
 ```
-git clone <https://github.com/simardeep1792/Data-Engineering-Streaming-Project.git>
+.
+├── dags/
+│   ├── kafka_stream_dag.py          # Airflow DAG: schedules the streaming task
+│   └── kafka_streaming_service.py   # Producer: fetches API data, publishes to Kafka
+├── docs/
+│   └── architecture.png             # Architecture diagram
+├── output/
+│   └── verification_report.txt      # Sample output from verify.py
+├── docker-compose.yml               # Defines all services (Kafka, Spark, Airflow, etc.)
+├── spark_processing.py              # Spark job: reads Kafka, transforms, writes to S3
+├── verify.py                        # Reads Parquet back from S3 to verify the output
+├── requirements.txt                 # Python dependencies (installed into Airflow on boot)
+├── .env.example                     # Template for environment variables — copy to .env
+├── .gitignore
+└── README.md
 ```
 
-Navigate to the project directory:
+## Environment Variables
 
-```
-cd Data-Engineering-Streaming-Project
-```
+Copy `.env.example` to `.env` and fill in your values. The file holds all service configuration plus your AWS credentials. The AWS section:
 
-- **Deploy Services using `docker-compose`:** Within the project directory, you'll find a `docker-compose.yml` file. This file describes all the services and their
-
-```
-docker network create docker_streaming
-docker-compose -f docker-compose.yml up -d
+```dotenv
+# AWS credentials
+AWS_ACCESS_KEY=your_access_key
+AWS_SECRET_KEY=your_secret_key
+AWS_BUCKET=s3a://your-bucket-name
 ```
 
-This command orchestrates the start-up of all necessary services like Kafka, Spark, Airflow, etc., in Docker containers.
+Security: `.env` is listed in `.gitignore` and must never be committed. Only `.env.example` (with placeholder values) is pushed to GitHub.
 
-## **Breaking Down the projects Files**
+## Prerequisites
 
-### 1)  ****`docker-compose.yml`**
+- Docker Desktop installed and running
+- An AWS account with an S3 bucket and an IAM access key (S3 write permissions)
+- About 5 GB free disk space for Docker images
 
-The heart of our project setup lies in the **`docker-compose.yml`** file. It orchestrates our services, ensuring smooth communication and initialization. Here's a breakdown:
+## Quick Start
 
-**1. Version**
+**1. Clone and enter the project**
+```bash
+git clone https://github.com/YashTakte/realtime-streaming-pipeline.git
+cd realtime-streaming-pipeline
+```
 
-We're using Docker Compose file format version '3.7', ensuring compatibility with our services.
+**2. Configure credentials**
+```bash
+cp .env.example .env
+```
+Edit `.env` and set your `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, and `AWS_BUCKET`.
 
-**2. Services**
-
-Our project encompasses several services:
-
-- **Airflow:**
-- **Database (`airflow_db`):** Uses PostgreSQL[1](https://github.com/simardeep1792/Data-Engineering-Streaming-Project#:~:text=%E3%80%9059%E2%80%A0.env%E3%80%91%0A%0A%E3%80%9060%E2%80%A0README.md%E3%80%91%0A%0A%E3%80%9061%E2%80%A0airflow.sh%E3%80%91%0A%0A%E3%80%9062%E2%80%A0docker).
-- **Web Server (`airflow_webserver`):** Initiates the database and sets up an admin user.
-- **Kafka:**
-- **Zookeeper (`kafka_zookeeper`):** Manages broker metadata.
-- **Brokers:** Three instances (**`kafka_broker_1`**, **`2`**, and **`3`**).
-- **Base Configuration (`kafka_base`):** Common settings for brokers.
-- **Kafka Connect (`kafka_connect`):** Facilitates stream processing.
-- **Schema Registry (`kafka_schema_registry`):** Manages Kafka schemas.
-- **User Interface (`kafka_ui`):** Visual interface for Kafka insights.
-- **Spark:**
-- **Master Node (`spark_master`):** The central control node for Apache Spark.
-
-**3. Volumes**
-
-We utilize a persistent volume, **`spark_data`**, ensuring data consistency for Spark.
-
-**4. Networks**
-
-Two networks anchor our services:
-
-- **Kafka Network (`kafka_network`):** Dedicated to Kafka.
-- **Default Network (`default`):** Externally named as **`docker_streaming`**.
-
-### 2)  **`kafka_stream_dag.py`**
-
-This file primarily defines an Airflow Directed Acyclic Graph (DAG) that handles the streaming of data to a Kafka topic.
-
-**1. Imports**
-
-Essential modules and functions are imported, notably the Airflow DAG and PythonOperator, as well as a custom **`initiate_stream`** function from **`kafka_streaming_service`**.
-
-**2. Configuration**
-
-- **DAG Start Date (`DAG_START_DATE`):** Sets when the DAG begins its execution.
-- **Default Arguments (`DAG_DEFAULT_ARGS`):** Configures the DAG's basic parameters, such as owner, start date, and retry settings.
-
-**3. DAG Definition**
-
-A new DAG is created with the name **`name_stream_dag`**, configured to run daily at 1 AM. It's designed not to run for any missed intervals (with **`catchup=False`**) and allows only one active run at a time.
-
-**4. Tasks**
-
-A single task, **`kafka_stream_task`**, is defined using the PythonOperator. This task calls the **`initiate_stream`** function, effectively streaming data to Kafka when the DAG runs.
-
-### 3)  **`kafka_streaming_service.py`**
-
-**1. Imports & Configuration**
-
-Essential libraries are imported, and constants are set, such as the API endpoint, Kafka bootstrap servers, topic name, and streaming interval details.
-
-**2. User Data Retrieval**
-
-The **`retrieve_user_data`** function fetches random user details from the specified API endpoint.
-
-**3. Data Transformation**
-
-The **`transform_user_data`** function formats the raw user data for Kafka streaming, while **`encrypt_zip`** hashes the zip code to maintain user privacy.
-
-**4. Kafka Configuration & Publishing**
-
-- **`configure_kafka`** sets up a Kafka producer.
-- **`publish_to_kafka`** sends transformed user data to a Kafka topic.
-- **`delivery_status`** provides feedback on whether data was successfully sent to Kafka.
-
-**5. Main Streaming Function**
-
-**`initiate_stream`** orchestrates the entire process, retrieving, transforming, and publishing user data to Kafka at regular intervals.
-
-**6. Execution**
-
-When the script is run directly, the **`initiate_stream`** function is executed, streaming data for the duration specified by **`STREAMING_DURATION`**.
-
-### 3)  **`spark_processing.py`**
-
-**1. Imports & Logging Initialization**
-
-The necessary libraries are imported, and a logging setup is created for better debugging and monitoring.
-
-**2. Spark Session Initialization**
-
-**`initialize_spark_session`**: This function sets up the Spark session with configurations required to access data from S3.
-
-**3. Data Retrieval & Transformation**
-
-- **`get_streaming_dataframe`**: Fetches a streaming dataframe from Kafka with specified brokers and topic details.
-- **`transform_streaming_data`**: Transforms the raw Kafka data into a desired structured format.
-
-**4. Streaming to S3**
-
-**`initiate_streaming_to_bucket`**: This function streams the transformed data to an S3 bucket in parquet format. It uses a checkpoint mechanism to ensure data integrity during streaming.
-
-**5. Main Execution**
-
-The **`main`** function orchestrates the entire process: initializing the Spark session, fetching data from Kafka, transforming it, and streaming it to S3.
-
-**6. Script Execution**
-
-If the script is the main module being run, it will execute the **`main`** function, initiating the entire streaming process.
-
-## **Building the Data Pipeline: Step-by-Step**
-
-### **1. Set Up Kafka Cluster**
-
-Start your Kafka cluster with the following commands:
-
+**3. Start all services**
 ```bash
 docker network create docker_streaming
-docker-compose -f docker-compose.yml up -d
+docker compose up -d
 ```
+Wait 2–3 minutes for all containers to initialize. The Airflow container installs its Python dependencies automatically on first boot.
 
-### 2**. Create the topic for Kafka (**http://localhost:8888/)
+**4. Create the Kafka topic**
 
-- Access the Kafka UI at http://localhost:8888/.
-- Observe the active cluster.
-- Navigate to 'Topics'.
-- Create a new topic named "names_topic".
-- Set the replication factor to 3.
+Open the Kafka UI at http://localhost:8888, wait for the cluster to show Online with 3 brokers, then go to Topics and Add a Topic:
+- Name: `names_topic`
+- Partitions: `1`
+- Replication factor: `3`
 
-### 3**. Configure Airflow User**
-
-Create an Airflow user with admin privileges:
-
+**5. Start the Airflow scheduler** (in its own terminal, keep it open)
 ```bash
-docker-compose run airflow_webserver airflow users create --role Admin --username admin --email admin --firstname admin --lastname admin --password admin
+docker compose exec airflow_webserver airflow scheduler
 ```
 
-### 4**. Access Airflow Bash & Install Dependencies**
+**6. Trigger the data stream**
 
-Use the provided script to access the Airflow bash and install required packages:
+Open Airflow at http://localhost:8080 (login `admin` / `admin`), un-pause `name_stream_dag`, and trigger it. Verify records appear in the Kafka UI under `names_topic` then Messages.
 
+**7. Run the Spark processing job**
 ```bash
-./airflow.sh bash
-pip install -r ./requirements.txt
+docker compose exec spark_master spark-submit \
+  --master local[2] \
+  --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1,org.apache.hadoop:hadoop-aws:3.3.4,com.amazonaws:aws-java-sdk-bundle:1.12.262 \
+  /home/spark_processing.py
 ```
+Spark reads from Kafka, transforms the data, and writes Parquet to your S3 bucket's `output/` folder.
 
-### 5**. Validate DAGs**
-
-Ensure there are no errors with your DAGs:
-
+**8. (Optional) Verify the output**
 ```bash
-airflow dags list
+docker compose exec spark_master spark-submit \
+  --packages org.apache.hadoop:hadoop-aws:3.3.4,com.amazonaws:aws-java-sdk-bundle:1.12.262 \
+  /home/verify.py
 ```
+This reads the Parquet back from S3, prints the row count, schema, and sample rows, and saves a report to `output/verification_report.txt`.
 
-### 6**. Start Airflow Scheduler**
+## Service Endpoints
 
-To initiate the DAG, run the scheduler:
-
-```bash
-airflow scheduler
-```
-
-### 6**. Verify the data is uploaded to Kafka Cluster**
-
-- Access the Kafka UI at http://localhost:8888/ and verify that the data is uploaded for the topic
-
-### 8**. Transfer Spark Script**
-
-Copy your Spark script into the Docker container:
-
-```bash
-docker cp spark_processing.py spark_master:/opt/bitnami/spark/
-```
-
-### 9**. Initiate Spark Master & Download JARs**
-
-Access Spark bash, navigate to the `jars` directory, and download essential JAR files. After downloading, submit the Spark job:
-
-```bash
-docker exec -it spark_master /bin/bash
-cd jars
-
-curl -O https://repo1.maven.org/maven2/org/apache/kafka/kafka-clients/2.8.1/kafka-clients-2.8.1.jar
-curl -O https://repo1.maven.org/maven2/org/apache/spark/spark-sql-kafka-0-10_2.13/3.3.0/spark-sql-kafka-0-10_2.13-3.3.0.jar
-curl -O https://repo1.maven.org/maven2/org/apache/hadoop/hadoop-aws/3.2.0/hadoop-aws-3.2.0.jar
-curl -O https://repo1.maven.org/maven2/com/amazonaws/aws-java-sdk-s3/1.11.375/aws-java-sdk-s3-1.11.375.jar
-curl -O https://repo1.maven.org/maven2/org/apache/commons/commons-pool2/2.8.0/commons-pool2-2.8.0.jar
-
-cd ..
-spark-submit \
---master local[2] \
---jars /opt/bitnami/spark/jars/kafka-clients-2.8.1.jar,\
-/opt/bitnami/spark/jars/spark-sql-kafka-0-10_2.13-3.3.0.jar,\
-/opt/bitnami/spark/jars/hadoop-aws-3.2.0.jar,\
-/opt/bitnami/spark/jars/aws-java-sdk-s3-1.11.375.jar,\
-/opt/bitnami/spark/jars/commons-pool2-2.8.0.jar \
-spark_processing.py
-```
-
-### 10**. Verify Data on S3**
-
-After executing the steps, check your S3 bucket to ensure data has been uploaded
-
-## C**hallenges and Troubleshooting**
-
-1. **Configuration Challenges**: Ensuring environment variables and configurations (like in the **`docker-compose.yaml`** file) are correctly set can be tricky. An incorrect setting might prevent services from starting or communicating.
-2. **Service Dependencies**: Services like Kafka or Airflow have dependencies on other services (e.g., Zookeeper for Kafka). Ensuring the correct order of service initialization is crucial.
-3. **Airflow DAG Errors**: Syntax or logical errors in the DAG file (**`kafka_stream_dag.py`**) can prevent Airflow from recognizing or executing the DAG correctly.
-4. **Data Transformation Issues**: The data transformation logic in the Python script might not always produce expected results, especially when handling various data inputs from the Random Name API.
-5. **Spark Dependencies**: Ensuring all required JARs are available and compatible is essential for Spark's streaming job. Missing or incompatible JARs can lead to job failures.
-6. **Kafka Topic Management**: Creating topics with the correct configuration (like replication factor) is essential for data durability and fault tolerance.
-7. **Networking Challenges**: Docker networking, as set up in the **`docker-compose.yaml`**, must correctly facilitate communication between services, especially for Kafka brokers and Zookeeper.
-8. **S3 Bucket Permissions**: Ensuring correct permissions when writing to S3 is crucial. Misconfigured permissions can prevent Spark from saving data to the bucket.
-9. **Deprecation Warnings**: The provided logs show deprecation warnings, indicating that some methods or configurations used might become obsolete in future versions.
-
-## **Conclusion:**
-
-Throughout this journey, we delved deep into the intricacies of real-world data engineering, progressing from raw, unprocessed data to actionable insights. Beginning with collecting random user data, we harnessed the capabilities of Kafka, Spark, and Airflow to manage, process, and automate the streaming of this data. Docker streamlined the deployment, ensuring a consistent environment, while other tools like S3 and Python played pivotal roles.
-
-This endeavor was more than just constructing a pipeline; it was about understanding the synergy between tools. I encourage all readers to experiment further, adapting and enhancing this pipeline to cater to unique requirements and uncover even more profound insights. Dive in, explore, and innovate!
+| Service | URL |
+|---|---|
+| Airflow | http://localhost:8080 |
+| Kafka UI | http://localhost:8888 |
+| Spark Master UI | http://localhost:8085 |
+| Schema Registry | http://localhost:8081 |
+| Kafka Connect | http://localhost:8083 |

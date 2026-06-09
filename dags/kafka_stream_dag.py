@@ -1,7 +1,7 @@
 # Importing required modules
 from datetime import datetime, timedelta
 from airflow import DAG
-from airflow.operators.python_operator import PythonOperator
+from airflow.operators.python import PythonOperator
 from kafka_streaming_service import initiate_stream  
 # Configuration for the DAG's start date
 DAG_START_DATE = datetime(2018, 12, 21, 12, 12)

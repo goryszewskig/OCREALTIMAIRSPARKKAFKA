@@ -1,3 +1,4 @@
+import os
 import logging
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import from_json, col
@@ -13,7 +14,7 @@ logger = logging.getLogger("spark_structured_streaming")
 def initialize_spark_session(app_name, access_key, secret_key):
     """
     Initialize the Spark Session with provided configurations.
-    
+
     :param app_name: Name of the spark application.
     :param access_key: Access key for S3.
     :param secret_key: Secret key for S3.
@@ -40,7 +41,7 @@ def initialize_spark_session(app_name, access_key, secret_key):
 def get_streaming_dataframe(spark, brokers, topic):
     """
     Get a streaming dataframe from Kafka.
-    
+
     :param spark: Initialized Spark session.
     :param brokers: Comma-separated list of Kafka brokers.
     :param topic: Kafka topic to subscribe to.
@@ -66,17 +67,17 @@ def get_streaming_dataframe(spark, brokers, topic):
 def transform_streaming_data(df):
     """
     Transform the initial dataframe to get the final structure.
-    
+
     :param df: Initial dataframe with raw data.
     :return: Transformed dataframe.
     """
     schema = StructType([
-        StructField("full_name", StringType(), False),
+        StructField("name", StringType(), False),
         StructField("gender", StringType(), False),
-        StructField("location", StringType(), False),
+        StructField("address", StringType(), False),
         StructField("city", StringType(), False),
-        StructField("country", StringType(), False),
-        StructField("postcode", IntegerType(), False),
+        StructField("nation", StringType(), False),
+        StructField("zip", StringType(), False),
         StructField("latitude", FloatType(), False),
         StructField("longitude", FloatType(), False),
         StructField("email", StringType(), False)
@@ -91,7 +92,7 @@ def transform_streaming_data(df):
 def initiate_streaming_to_bucket(df, path, checkpoint_location):
     """
     Start streaming the transformed data to the specified S3 bucket in parquet format.
-    
+
     :param df: Transformed dataframe.
     :param path: S3 bucket path.
     :param checkpoint_location: Checkpoint location for streaming.
@@ -109,12 +110,21 @@ def initiate_streaming_to_bucket(df, path, checkpoint_location):
 
 def main():
     app_name = "SparkStructuredStreamingToS3"
-    access_key = "ENTER_YOUR_ACCESS_KEY"
-    secret_key = "ENTER_YOUR_SECRET_KEY"
+
+    # Credentials are read from environment variables (set via .env / docker-compose).
+    # Nothing secret is hardcoded here, so this file is safe to push to GitHub.
+    access_key = os.environ.get("AWS_ACCESS_KEY")
+    secret_key = os.environ.get("AWS_SECRET_KEY")
+    bucket = os.environ.get("AWS_BUCKET")  # e.g. s3a://your-bucket-name
+
+    if not all([access_key, secret_key, bucket]):
+        logger.error("Missing AWS_ACCESS_KEY, AWS_SECRET_KEY, or AWS_BUCKET environment variables.")
+        return
+
     brokers = "kafka_broker_1:19092,kafka_broker_2:19093,kafka_broker_3:19094"
     topic = "names_topic"
-    path = "BUCKET_PATH"
-    checkpoint_location = "CHECKPOINT_LOCATION"
+    path = f"{bucket}/output/"
+    checkpoint_location = f"{bucket}/checkpoint/"
 
     spark = initialize_spark_session(app_name, access_key, secret_key)
     if spark:
