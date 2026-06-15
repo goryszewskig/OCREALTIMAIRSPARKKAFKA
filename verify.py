@@ -2,12 +2,12 @@ import os
 from datetime import datetime
 from pyspark.sql import SparkSession
 
-# Reads the parquet output back from S3, prints it, AND saves a summary
-# to output/verification_report.txt in the repo so results are visible on GitHub.
-
 access_key = os.environ.get("AWS_ACCESS_KEY")
 secret_key = os.environ.get("AWS_SECRET_KEY")
-bucket = os.environ.get("AWS_BUCKET")  # e.g. s3a://your-bucket
+bucket = os.environ.get("AWS_BUCKET")
+
+if not all([access_key, secret_key, bucket]):
+    raise ValueError("Missing AWS_ACCESS_KEY, AWS_SECRET_KEY, or AWS_BUCKET environment variables.")
 
 spark = (SparkSession.builder
          .appName("VerifyParquet")
@@ -24,7 +24,6 @@ row_count = df.count()
 schema_str = df._jdf.schema().treeString()
 sample_rows = df._jdf.showString(20, 0, False)
 
-# Build the report text
 report = []
 report.append("Parquet Verification Report")
 report.append(f"Generated: {datetime.utcnow().isoformat()}Z")
@@ -36,10 +35,8 @@ report.append("\nSAMPLE ROWS:")
 report.append(sample_rows)
 report_text = "\n".join(report)
 
-# Print to console
 print(report_text)
 
-# Save into the repo's output/ folder (the project root is mounted at /home)
 output_dir = "/home/output"
 os.makedirs(output_dir, exist_ok=True)
 with open(os.path.join(output_dir, "verification_report.txt"), "w", encoding="utf-8") as f:

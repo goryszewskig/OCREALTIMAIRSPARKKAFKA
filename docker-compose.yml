@@ -1,7 +1,6 @@
 version: '3.7'
 
 services:
-  # Airflow PostgreSQL Database
   airflow_db:
     image: postgres:16.0
     environment:
@@ -13,7 +12,6 @@ services:
         max-size: 10m
         max-file: "3"
 
-  # Apache Airflow Webserver
   airflow_webserver:
     command: bash -c "pip install -r /opt/airflow/requirements.txt && airflow db init && airflow users create --role Admin --username admin --email admin@example.org --firstname admin --lastname admin --password admin && airflow webserver"
     image: apache/airflow:2.7.3
@@ -24,6 +22,8 @@ services:
       - LOAD_EX=${LOAD_EX}
       - EXECUTOR=${EXECUTOR}
       - AIRFLOW__CORE__SQL_ALCHEMY_CONN=postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@airflow_db:5432/${POSTGRES_DB}
+      - AIRFLOW__KAFKA__BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-kafka_broker_1:19092,kafka_broker_2:19093,kafka_broker_3:19094}
+      - AIRFLOW__KAFKA__TOPIC=${KAFKA_TOPIC:-names_topic}
     logging:
       options:
         max-size: 10m
@@ -39,7 +39,6 @@ services:
       timeout: 30s
       retries: 3
 
-  # Zookeeper for Kafka
   kafka_zookeeper:
     image: confluentinc/cp-zookeeper:7.4.0
     ports:
@@ -52,28 +51,6 @@ services:
       - kafka_network
       - default
 
-  # Kafka Broker Instances
-  kafka_broker_1:
-    extends:
-      service: kafka_base
-    environment:
-      - KAFKA_BROKER_ID=1
-      - KAFKA_ADVERTISED_LISTENERS=INTERNAL://kafka_broker_1:19092,EXTERNAL://${DOCKER_HOST_IP:-127.0.0.1}:9092,DOCKER://host.docker.internal:29092
-
-  kafka_broker_2:
-    extends:
-      service: kafka_base
-    environment:
-      - KAFKA_BROKER_ID=2
-      - KAFKA_ADVERTISED_LISTENERS=INTERNAL://kafka_broker_2:19093,EXTERNAL://${DOCKER_HOST_IP:-127.0.0.1}:9093,DOCKER://host.docker.internal:29093
-
-  kafka_broker_3:
-    extends:
-      service: kafka_base
-    environment:
-      - KAFKA_BROKER_ID=3
-      - KAFKA_ADVERTISED_LISTENERS=INTERNAL://kafka_broker_3:19094,EXTERNAL://${DOCKER_HOST_IP:-127.0.0.1}:9094,DOCKER://host.docker.internal:29094
-
   kafka_base:
     image: confluentinc/cp-kafka:7.4.0
     environment:
@@ -83,11 +60,43 @@ services:
       - KAFKA_LOG4J_LOGGERS=${KAFKA_LOG4J_LOGGERS}
       - KAFKA_AUTHORIZER_CLASS_NAME=${KAFKA_AUTHORIZER_CLASS_NAME}
       - KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND=${KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND}
+      - KAFKA_SASL_ENABLED_MECHANISMS=${KAFKA_SASL_ENABLED_MECHANISMS:-PLAIN}
+      - KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL=${KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL:-PLAIN}
+      - KAFKA_SUPER_USERS=${KAFKA_SUPER_USERS:-User:admin}
     networks:
       - kafka_network
       - default
 
-  # Kafka Connect
+  kafka_broker_1:
+    extends:
+      service: kafka_base
+    environment:
+      - KAFKA_BROKER_ID=1
+      - KAFKA_ADVERTISED_LISTENERS=INTERNAL://kafka_broker_1:19092,EXTERNAL://${DOCKER_HOST_IP:-127.0.0.1}:9092,DOCKER://host.docker.internal:29092
+      - KAFKA_LISTENER_NAME_INTERNAL_SASL_ENABLED=${KAFKA_SASL_ENABLED:-false}
+    depends_on:
+      - kafka_zookeeper
+
+  kafka_broker_2:
+    extends:
+      service: kafka_base
+    environment:
+      - KAFKA_BROKER_ID=2
+      - KAFKA_ADVERTISED_LISTENERS=INTERNAL://kafka_broker_2:19093,EXTERNAL://${DOCKER_HOST_IP:-127.0.0.1}:9093,DOCKER://host.docker.internal:29093
+      - KAFKA_LISTENER_NAME_INTERNAL_SASL_ENABLED=${KAFKA_SASL_ENABLED:-false}
+    depends_on:
+      - kafka_zookeeper
+
+  kafka_broker_3:
+    extends:
+      service: kafka_base
+    environment:
+      - KAFKA_BROKER_ID=3
+      - KAFKA_ADVERTISED_LISTENERS=INTERNAL://kafka_broker_3:19094,EXTERNAL://${DOCKER_HOST_IP:-127.0.0.1}:9094,DOCKER://host.docker.internal:29094
+      - KAFKA_LISTENER_NAME_INTERNAL_SASL_ENABLED=${KAFKA_SASL_ENABLED:-false}
+    depends_on:
+      - kafka_zookeeper
+
   kafka_connect:
     image: confluentinc/cp-kafka-connect:7.4.0
     ports:
@@ -111,7 +120,6 @@ services:
       - kafka_network
       - default
 
-  # Kafka Schema Registry
   kafka_schema_registry:
     image: confluentinc/cp-schema-registry:7.4.0
     ports:
@@ -124,7 +132,6 @@ services:
       - kafka_network
       - default
 
-  # Kafka User Interface
   kafka_ui:
     container_name: kafka-ui-1
     image: provectuslabs/kafka-ui:latest
@@ -143,26 +150,26 @@ services:
       - KAFKA_CLUSTERS_0_KAFKACONNECT_0_NAME=${KAFKA_CLUSTERS_0_KAFKACONNECT_0_NAME}
       - KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS=${KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS}
       - DYNAMIC_CONFIG_ENABLED=${DYNAMIC_CONFIG_ENABLED}
-
     networks:
       - kafka_network
       - default
 
-  # Apache Spark Master Node
   spark_master:
     image: bitnamilegacy/spark:3.5.1
     container_name: spark_master
     ports:
       - 8085:8080
+      - 7077:7077
     environment:
       - SPARK_UI_PORT=${SPARK_UI_PORT}
       - SPARK_MODE=${SPARK_MODE}
       - SPARK_RPC_AUTHENTICATION_ENABLED=${SPARK_RPC_AUTHENTICATION_ENABLED}
       - SPARK_RPC_ENCRYPTION_ENABLED=${SPARK_RPC_ENCRYPTION_ENABLED}
-      # AWS credentials passed in from .env (never hardcoded, never committed)
       - AWS_ACCESS_KEY=${AWS_ACCESS_KEY}
       - AWS_SECRET_KEY=${AWS_SECRET_KEY}
       - AWS_BUCKET=${AWS_BUCKET}
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-kafka_broker_1:19092,kafka_broker_2:19093,kafka_broker_3:19094}
+      - KAFKA_TOPIC=${KAFKA_TOPIC:-names_topic}
     volumes:
       - ./:/home
       - spark_data:/opt/bitnami/spark/data
@@ -170,11 +177,33 @@ services:
       - default
       - kafka_network
 
-#volumes for data
+  spark_worker_1:
+    image: bitnamilegacy/spark:3.5.1
+    container_name: spark_worker_1
+    ports:
+      - 8086:8080
+    environment:
+      - SPARK_MASTER_URL=spark://spark_master:7077
+      - SPARK_WORKER_UI_PORT=8080
+      - SPARK_RPC_AUTHENTICATION_ENABLED=${SPARK_RPC_AUTHENTICATION_ENABLED}
+      - SPARK_RPC_ENCRYPTION_ENABLED=${SPARK_RPC_ENCRYPTION_ENABLED}
+      - AWS_ACCESS_KEY=${AWS_ACCESS_KEY}
+      - AWS_SECRET_KEY=${AWS_SECRET_KEY}
+      - AWS_BUCKET=${AWS_BUCKET}
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-kafka_broker_1:19092,kafka_broker_2:19093,kafka_broker_3:19094}
+      - KAFKA_TOPIC=${KAFKA_TOPIC:-names_topic}
+    volumes:
+      - ./:/home
+      - spark_data:/opt/bitnami/spark/data
+    networks:
+      - default
+      - kafka_network
+    depends_on:
+      - spark_master
+
 volumes:
   spark_data:
 
-#network for Kafka
 networks:
   kafka_network:
     driver: bridge

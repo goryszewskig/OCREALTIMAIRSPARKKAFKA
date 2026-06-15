@@ -2,31 +2,32 @@
 from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.python import PythonOperator
-from kafka_streaming_service import initiate_stream  
-# Configuration for the DAG's start date
-DAG_START_DATE = datetime(2018, 12, 21, 12, 12)
+from kafka_streaming_service import initiate_stream
 
-# Default arguments for the DAG
+DAG_START_DATE = datetime(2024, 1, 1, 0, 0)
+
 DAG_DEFAULT_ARGS = {
-    'owner': 'airflow',
-    'start_date': DAG_START_DATE,
-    'retries': 1,
-    'retry_delay': timedelta(seconds=5)
+    "owner": "airflow",
+    "start_date": DAG_START_DATE,
+    "retries": 1,
+    "retry_delay": timedelta(seconds=30),
+    "env": {
+        "KAFKA_BOOTSTRAP_SERVERS": "kafka_broker_1:19092,kafka_broker_2:19093,kafka_broker_3:19094",
+        "KAFKA_TOPIC": "names_topic",
+        "KAFKA_DLQ_TOPIC": "names_topic_dlq"
+    }
 }
 
-# Creating the DAG with its configuration
 with DAG(
-    'name_stream_dag',  # Renamed for uniqueness
+    "name_stream_dag",
     default_args=DAG_DEFAULT_ARGS,
-    schedule_interval='0 1 * * *',
+    schedule_interval="0 1 * * *",
     catchup=False,
-    description='Stream random names to Kafka topic',
+    description="Stream random names to Kafka topic",
     max_active_runs=1
 ) as dag:
-    
-    # Defining the data streaming task using PythonOperator
     kafka_stream_task = PythonOperator(
-        task_id='stream_to_kafka_task', 
+        task_id="stream_to_kafka_task",
         python_callable=initiate_stream,
         dag=dag
     )
